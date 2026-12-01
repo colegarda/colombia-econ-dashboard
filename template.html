@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colombia economy dashboard</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface-1: #fcfcfb; --border: rgba(11,11,11,0.10);
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #898781;
+    --grid: #e1e0d9; --axis: #c3c2b7; --band: rgba(137,135,129,0.16);
+    --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0d0d0d; --surface-1: #1a1a19; --border: rgba(255,255,255,0.10);
+      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #898781;
+      --grid: #2c2c2a; --axis: #383835; --band: rgba(195,194,183,0.14);
+      --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text-primary);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header, main, footer { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 28px; padding-bottom: 8px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .refresh { color: var(--text-secondary); margin: 0; }
+  .refresh strong { color: var(--text-primary); font-weight: 600; }
+  .sub { color: var(--text-muted); font-size: 13px; margin: 4px 0 0; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 16px; padding-top: 16px; }
+  @media (max-width: 600px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px 12px; min-width: 0; }
+  .card h2 { font-size: 17px; margin: 0; }
+  .meta { color: var(--text-secondary); font-size: 13px; margin: 2px 0 0; }
+  .latest { display: inline-block; margin-top: 6px; font-size: 13px; color: var(--text-primary); }
+  .latest b { font-variant-numeric: tabular-nums; }
+  .note { font-size: 13px; font-weight: 600; margin: 6px 0 0; color: var(--text-primary); }
+  .chart { height: 300px; margin-top: 6px; }
+  details { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
+  summary { cursor: pointer; color: var(--text-secondary); }
+  details p { margin: 6px 0; }
+  details a { color: var(--text-secondary); }
+  table { border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 2px 10px 2px 0; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-muted); font-weight: 500; }
+  footer { color: var(--text-muted); font-size: 12.5px; padding-top: 18px; padding-bottom: 32px; }
+  footer a { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Colombia economy dashboard</h1>
+  <p class="refresh">Last successful data refresh: <strong id="refreshed"></strong></p>
+  <p class="sub">The refresh time is when this page last pulled data. Each chart shows its own latest observation date.</p>
+</header>
+<main id="grid"></main>
+<footer>
+  Data: Banco de la República (BanRep), DANE and the US Bureau of Labor Statistics. Values are shown as published, except where a chart's transformation says otherwise.
+  Download: <a href="data.csv">data.csv</a> · <a href="data.json">data.json</a> · <a href="refresh-log.txt">refresh log</a>.
+</footer>
+<script>
+const DATA = /*__DATA__*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+document.getElementById("refreshed").textContent = DATA.refreshed;
+const grid = document.getElementById("grid");
+
+for (const c of DATA.charts) {
+  const latestVals = c.traces.map(t => `${esc(t.name)} <b>${t.y[t.y.length-1]}</b> (${esc(t.period[t.period.length-1])})`).join(" · ");
+  const rows = (() => {
+    const n = 12, t0 = c.traces[0];
+    // Build the table on the union of the last periods across traces
+    const periods = [...new Set(c.traces.flatMap(t => t.period.slice(-n)))];
+    const order = t0.period.concat(c.traces.slice(1).flatMap(t => t.period)).filter((p,i,a)=>a.indexOf(p)===i);
+    const keep = order.filter(p => periods.includes(p)).slice(-n).reverse();
+    const head = `<tr><th>Period</th>${c.traces.map(t=>`<th>${esc(t.name)}</th>`).join("")}</tr>`;
+    const body = keep.map(p => `<tr><td>${esc(p)}</td>${c.traces.map(t => { const i = t.period.indexOf(p); return `<td>${i<0?"–":t.y[i]}</td>`; }).join("")}</tr>`).join("");
+    return head + body;
+  })();
+  const card = document.createElement("section");
+  card.className = "card";
+  card.innerHTML = `
+    <h2>${esc(c.title)}</h2>
+    <p class="meta">${esc(c.units)} · ${esc(c.frequency)} · Latest observation: <b>${esc(c.latest)}</b></p>
+    ${c.note ? `<p class="note">${esc(c.note)}</p>` : ""}
+    <span class="latest">${latestVals}</span>
+    <div class="chart" id="chart-${c.id}" role="img" aria-label="${esc(c.title)}, ${esc(c.units)}"></div>
+    <details>
+      <summary>Source, transformation and recent data</summary>
+      <p><b>Source:</b> ${c.source.map(([t,u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("; ")}</p>
+      <p><b>Transformation:</b> ${esc(c.transform)}</p>
+      <table>${rows}</table>
+    </details>`;
+  grid.appendChild(card);
+}
+
+function render() {
+  const ink2 = css("--text-secondary"), muted = css("--text-muted");
+  const colors = [css("--series-1"), css("--series-2"), css("--series-3")];
+  for (const c of DATA.charts) {
+    const multi = c.traces.length > 1;
+    const traces = c.traces.map((t, i) => c.kind === "bar" ? {
+        type: "bar", name: t.name, x: t.x, y: t.y, customdata: t.period,
+        marker: { color: colors[i] }, hovertemplate: "%{customdata}: <b>%{y:.2f}</b><extra></extra>"
+      } : {
+        type: "scatter", mode: "lines", name: t.name, x: t.x, y: t.y, customdata: t.period,
+        line: { color: colors[i], width: 2 },
+        hovertemplate: multi ? "%{fullData.name}: <b>%{y:.2f}</b><extra></extra>" : "%{customdata}: <b>%{y:.2f}</b><extra></extra>"
+      });
+    const shapes = [], annotations = [];
+    if (c.band) {
+      shapes.push({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: c.band[0], y1: c.band[1],
+                    fillcolor: css("--band"), line: { width: 0 }, layer: "below" });
+      shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: (c.band[0]+c.band[1])/2, y1: (c.band[0]+c.band[1])/2,
+                    line: { color: muted, width: 1, dash: "dot" }, layer: "below" });
+      annotations.push({ xref: "paper", x: 1, xanchor: "right", y: c.band[1], yanchor: "bottom",
+                         text: c.band_label, showarrow: false, font: { size: 11, color: ink2 } });
+    }
+    if (c.id === "rer") {
+      shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: 100, y1: 100, line: { color: muted, width: 1, dash: "dot" }, layer: "below" });
+    }
+    const layout = {
+      margin: { l: 44, r: 12, t: 8, b: multi ? 56 : 30 },
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+      font: { family: 'system-ui, -apple-system, "Segoe UI", sans-serif', size: 12, color: ink2 },
+      hovermode: multi ? "x unified" : "closest",
+      hoverlabel: { bgcolor: css("--surface-1"), bordercolor: css("--axis"), font: { color: css("--text-primary") } },
+      xaxis: { showgrid: false, linecolor: css("--axis"), tickcolor: css("--axis"), ticks: "outside", ticklen: 4,
+               hoverformat: "%b %Y", tickfont: { color: muted } },
+      yaxis: { gridcolor: css("--grid"), zeroline: c.kind === "bar" || c.id === "gdp", zerolinecolor: css("--axis"),
+               tickfont: { color: muted }, ticksuffix: c.id === "rer" ? "" : "%" },
+      showlegend: multi, legend: { orientation: "h", y: -0.18, x: 0, font: { color: ink2 } },
+      bargap: 0.25, barcornerradius: 3, shapes, annotations,
+    };
+    Plotly.react(`chart-${c.id}`, traces, layout, { displaylogo: false, responsive: true,
+      modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d"] });
+  }
+}
+render();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>
+</body>
+</html>
