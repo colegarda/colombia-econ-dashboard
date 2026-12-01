@@ -58,5 +58,29 @@ The failure path was also exercised. An earlier run hit a parsing bug and printe
 `REFRESH FAILED: SUAMECA series 15270: unexpected response (...)`, exiting with code 1
 before writing any output.
 
-GitHub Actions run: *pending. It will be added after the repository is pushed and the
-workflow has run once.*
+### GitHub Actions
+
+- [Run 46578657533](https://github.com/colegarda/colombia-econ-dashboard/actions/runs/46578657533)
+  (manual trigger, 2026-12-01 04:50 UTC) **failed**:
+  `CERTIFICATE_VERIFY_FAILED ... unable to get local issuer certificate` for
+  suameca.banrep.gov.co. The server does not send its intermediate certificate, so
+  nothing was deployed and the failure path behaved as intended. Fixed by adding
+  DigiCert's intermediate `GeoTrust EV RSA CA G2` (`certs/GeoTrustEVRSACAG2.pem`,
+  SHA-1 687D4A4D47014F91217E4A062BBF9D238358943E, matching the server's chain) to the
+  trust store. TLS verification stays on.
+- [Run 46578959166](https://github.com/colegarda/colombia-econ-dashboard/actions/runs/46578959166)
+  (manual trigger, 2026-12-01 04:54 UTC) **succeeded**. Build 1m01s and deploy 11s
+  both passed; the page is live at https://colegarda.github.io/colombia-econ-dashboard/.
+  Build log:
+
+```
+SUAMECA: fetched series 15271, 15270, 15390, 15000, 15312
+SDMX: fetched DF_TPM, DF_DTF, DF_TES, DF_TRM (last daily TRM 2026-11-30)
+BLS: fetched CUUR0000SA0 (2015-01 to 2026-10)
+Sanity checks passed
+Build complete at 2026-12-01 04:54 UTC
+Wrote /home/runner/work/colombia-econ-dashboard/colombia-econ-dashboard/site/index.html
+```
+
+The live page's header showed "Last successful data refresh: 2026-12-01 04:54 UTC" when
+checked in a browser. The data matched the local build above.
