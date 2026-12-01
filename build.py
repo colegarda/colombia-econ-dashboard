@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import ssl
 import sys
 import time
 import urllib.request
@@ -33,6 +34,15 @@ class DataError(RuntimeError):
     pass
 
 
+# suameca.banrep.gov.co does not send its intermediate certificate. Windows fetches
+# it automatically; OpenSSL (Linux CI) does not. Add DigiCert's published
+# intermediate (http://cacerts.digicert.com/GeoTrustEVRSACAG2.crt, SHA-1
+# 687D4A4D47014F91217E4A062BBF9D238358943E) to the default trust store. Full
+# verification stays on: the chain must still end at a trusted system root.
+TLS = ssl.create_default_context()
+TLS.load_verify_locations(cafile=str(ROOT / "certs" / "GeoTrustEVRSACAG2.pem"))
+
+
 # ---------------------------------------------------------------- fetching
 def http(url: str, body: dict | None = None, tries: int = 4) -> bytes:
     data = json.dumps(body).encode() if body is not None else None
@@ -40,7 +50,7 @@ def http(url: str, body: dict | None = None, tries: int = 4) -> bytes:
     for attempt in range(1, tries + 1):
         try:
             req = urllib.request.Request(url, data=data, headers=headers)
-            with urllib.request.urlopen(req, timeout=180) as r:
+            with urllib.request.urlopen(req, timeout=180, context=TLS) as r:
                 return r.read()
         except Exception as e:  # network errors, 5xx
             if attempt == tries:
